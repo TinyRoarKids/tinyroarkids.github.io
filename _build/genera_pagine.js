@@ -1,18 +1,52 @@
-// Builds the static pages of the Tiny Roar Studio website (shared header/footer). Copy from docs/TESTI_SITO.md (approved).
-// Usage: node _build/genera_pagine.js   → writes index.html, characters.html, parents.html, contact.html, privacy.html, 404.html
+// Costruisce il sito Tiny Roar Studio in 8 lingue. Testi: _build/lingue/testi_1.js e testi_2.js.
+// Uso: node _build/genera_pagine.js   → italiano nella cartella principale, le altre lingue in /en /de /es /fr /hi /zh /ja
 const fs = require('fs'), path = require('path');
 const SITE = path.resolve(__dirname, '..');
 const YT_CHANNEL = 'https://www.youtube.com/@leoandthedinos';
-const EP001_YOUTUBE_ID = ''; // ← paste the YouTube video id of EP001 here once it is published (then rerun this script)
+const EP001_YOUTUBE_ID = ''; // ← incollare qui l'id YouTube di EP001 quando è pubblicato, poi rilanciare
+// SOCIAL: incollare l'indirizzo completo quando l'account è aperto. Finché è vuoto il pulsante è spento ("Presto"), mai un link inventato.
+const SOCIAL = { youtube: YT_CHANNEL, instagram: '', facebook: '', tiktok: '' };
 const EMAIL = 'info@tinyroarkids.com';
-const TITLE = 'Tiny Roar Studio – Leo and the Dinos';
-const DESC = 'Calm dinosaur stories for kids aged 3–8. Leo the T-Rex and his dino friends learn colors, numbers and friendship in a little world of blocks.';
-const BASE = 'https://tinyroarkids.com/';
+const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSdZMUgd73n8WAj9nDBpd1wmzPTwVk-P21XlxkYWnq38gxljpA/viewform'; // Google Form contatti: solo link esterno, mai iframe
+const BASE = 'https://tinyroarkids.com/', BRAND = 'Tiny Roar Studio', TITLE = 'Tiny Roar Studio – Leo and the Dinos';
+const T = { ...require('./lingue/testi_1.js'), ...require('./lingue/testi_2.js') };
+const ORDINE = ['it', 'en', 'de', 'es', 'fr', 'hi', 'zh', 'ja'];
+const MINI = { it: ['leo'], en: ['max'], de: ['ben'], es: ['emma'], fr: ['ava'], hi: ['sam'], zh: ['rose'], ja: ['ollie', 'zoe'] }; // i 9 amici sotto le 8 bandiere
+const PRESTO = { it: 'Presto', en: 'Coming soon', de: 'Bald', es: 'Pronto', fr: 'Bientôt', hi: 'जल्द', zh: '即将推出', ja: '近日公開' };
+const HTMLLANG = { zh: 'zh-Hans' }, hl = l => HTMLLANG[l] || l;
+const PAGINE = ['index.html', 'characters.html', 'parents.html', 'contact.html', 'privacy.html'];
+const CHIAVI = Object.keys(T.it);
+for (const l of ORDINE) { // controllo: nessun testo mancante
+  const no = CHIAVI.filter(k => T[l][k] === undefined || (Array.isArray(T.it[k]) && T[l][k].length !== T.it[k].length)); const extra = Object.keys(T[l]).filter(k => !CHIAVI.includes(k));
+  if (no.length || extra.length) throw new Error(l + ' mancano: ' + no + ' in più: ' + extra);
+}
+const url = (l, f) => BASE + (l === 'it' ? '' : l + '/') + (f === 'index.html' ? '' : f);
+const ICONE = {
+  youtube: '<path fill="currentColor" d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12 31 31 0 0 0 1 16.8a3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.100-2.100A31 31 0 0 0 23.500 12 31 31 0 0 0 23 7.200zM9.700 15.500v-7l6 3.500z"/>',
+  instagram: '<g fill="none" stroke="currentColor" stroke-width="2.200"><rect x="2.500" y="2.500" width="19" height="19" rx="5.500"/><circle cx="12" cy="12" r="4.400"/></g><circle cx="17.400" cy="6.600" r="1.400" fill="currentColor"/>',
+  facebook: '<path fill="currentColor" d="M13.600 22v-8.600h2.900l.5-3.500h-3.400V7.700c0-1 .3-1.700 1.700-1.700H17V2.900A23 23 0 0 0 14.400 2.800c-2.600 0-4.400 1.600-4.400 4.500v2.600H7v3.500h3V22z"/>',
+  tiktok: '<path fill="currentColor" d="M16.600 2h-3.500v13.600a2.900 2.900 0 1 1-2.900-2.900c.3 0 .6 0 .9.1V9.200a6.500 6.500 0 1 0 5.500 6.400V8.700a8 8 0 0 0 4.600 1.500V6.700a4.700 4.700 0 0 1-4.600-4.700z"/>' };
+const NOMI = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 
-const toy = t => `<span class="toy">${[...t].map((c, i) => c === ' ' ? ' ' : `<span class="c${(i % 7) + 1}">${c}</span>`).join('')}</span>`;
-const NAV = [['index.html', 'Home'], ['characters.html', 'Meet the Dinos'], ['parents.html', 'For Parents'], ['contact.html', 'Contact']];
-const page = (file, title, body, desc = DESC) => `<!doctype html>
-<html lang="en">
+// caratteri interi (necessario per l'hindi) colorati uno per uno
+const toy = (t, l) => { let i = 0; return `<span class="toy">${[...new Intl.Segmenter(l, { granularity: 'grapheme' }).segment(t)].map(g => { const n = i++ % 7 + 1; return g.segment === ' ' ? ' ' : `<span class="c${n}">${g.segment}</span>`; }).join('')}</span>`; };
+const mail = `<a href="mailto:${EMAIL}">${EMAIL}</a>`;
+const esterno = u => `<a href="${u}" target="_blank" rel="noopener noreferrer">`;
+const metti = (t, link) => t.replace(/\{M\}/g, mail).replace('{Y}', link || '').replace('{Z}', '</a>');
+
+function sito(l) {
+  const t = T[l], P = l === 'it' ? '' : '../', A = P + 'assets/';
+  const verso = (x, f) => (l === 'it' ? '' : '../') + (x === 'it' ? '' : x + '/') + f;
+  const social = (cl = '') => `<ul class="social ${cl}">${Object.entries(SOCIAL).map(([k, u]) => u
+    ? `<li><a class="soc soc-${k}" href="${u}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE[k]}</svg><span>${NOMI[k]}</span></a></li>`
+    : `<li><span class="soc spento"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE[k]}</svg><span>${NOMI[k]}<small>${PRESTO[l]}</small></span></span></li>`).join('')}</ul>`;
+  const striscia = file => `<nav class="lingue" aria-label="${t.lingua}"><ul class="wrap">
+  ${ORDINE.map(x => `<li><a href="${verso(x, file)}" hreflang="${hl(x)}" lang="${hl(x)}"${x === l ? ' aria-current="true"' : ''}><img class="bandiera" src="${A}img/bandiere/${x}.svg" alt="" width="42" height="28"><span>${T[x].nome}</span><span class="mini" aria-hidden="true">${MINI[x].map(d => `<img src="${A}img/mini/${d}.webp" alt="" height="44">`).join('')}</span></a></li>`).join('\n  ')}
+</ul></nav>`;
+  const bandierine = file => `<ul class="bandierine" aria-label="${t.lingua}">${ORDINE.map(x => `<li><a href="${verso(x, file)}" hreflang="${hl(x)}" lang="${hl(x)}" title="${T[x].nome}"><img src="${A}img/bandiere/${x}.svg" alt="${T[x].nome}" width="30" height="20" loading="lazy"></a></li>`).join('')}</ul>`;
+  const pagina = (file, title, body, desc = t.desc) => {
+    const n404 = file === '404.html'; let h = `<!doctype html>
+<html lang="${hl(l)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,168 +54,176 @@ const page = (file, title, body, desc = DESC) => `<!doctype html>
 <meta name="description" content="${desc}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
-<link rel="canonical" href="${BASE}${file === 'index.html' ? '' : file}">
-<meta property="og:url" content="${BASE}${file === 'index.html' ? '' : file}">
+${n404 ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url(l, file)}">
+${ORDINE.map(x => `<link rel="alternate" hreflang="${hl(x)}" href="${url(x, file)}">`).join('\n')}
+<link rel="alternate" hreflang="x-default" href="${url('en', file)}">
+<meta property="og:url" content="${url(l, file)}">`}
 <meta property="og:image" content="${BASE}assets/img/og_image.jpg">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="${t.og}">
 <meta name="theme-color" content="#4A2A6B">
-<link rel="icon" href="assets/img/icon-32.png" sizes="32x32">
-<link rel="apple-touch-icon" href="assets/img/icon-192.png">
-<link rel="preload" href="assets/fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="assets/css/style.css">
-<script src="assets/js/main.js" defer></script>
+<link rel="icon" href="${A}img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="${A}img/icon-192.png">
+<link rel="preload" href="${A}fonts/Fredoka.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="${A}css/style.css">
+<script src="${A}js/main.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main">${t.skip}</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="index.html" aria-label="Tiny Roar Studio – home"><picture><source srcset="assets/img/logo.webp" type="image/webp"><img src="assets/img/logo.png" alt="Tiny Roar Studio" width="640" height="288"></picture></a>
-    <button class="nav-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
-    <nav class="nav" id="nav" aria-label="Main"><ul>
-      ${NAV.map(([h, l]) => `<li><a href="${h}"${h === file ? ' aria-current="page"' : ''}>${l}</a></li>`).join('\n      ')}
+    <a class="brand" href="index.html" aria-label="${BRAND} – ${t.home}"><picture><source srcset="${A}img/logo.webp" type="image/webp"><img src="${A}img/logo.png" alt="${BRAND}" width="640" height="288"></picture></a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="nav">${t.menu}</button>
+    <nav class="nav" id="nav" aria-label="${t.menuAria}"><ul>
+      ${t.nav.map((n, i) => `<li><a href="${PAGINE[i]}"${PAGINE[i] === file ? ' aria-current="page"' : ''}>${n}</a></li>`).join('\n      ')}
     </ul></nav>
   </div>
 </header>
+${file === 'index.html' ? striscia(file) : ''}
 <main id="main">
 ${body}
 </main>
 <footer class="site-footer">
   <div class="wrap">
-    <img src="assets/img/logo.webp" alt="" width="640" height="288" loading="lazy">
-    <p>© 2026 Tiny Roar Studio · <a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="privacy.html">Privacy</a></p>
-    <p>Made with care, reviewed by people.</p>
+    <img class="logo-fondo" src="${A}img/logo.webp" alt="" width="640" height="288" loading="lazy">
+    ${social('piccoli')}
+    <p>© 2026 ${BRAND} · ${mail} · <a href="contact.html#collaborazioni">${t.collab}</a> · <a href="privacy.html">${t.privacyNav}</a></p>
+    <p>${t.cura}</p>
+    ${bandierine(n404 ? 'index.html' : file)}
   </div>
 </footer>
 </body>
 </html>
 `;
-
-const CARDS = [['🔢', 'var(--yellow)', 'Numbers & colors', 'Counting blocks, mixing colors, spotting shapes.'], ['💛', 'var(--pink)', 'Feelings', 'Naming emotions like anger, fear and joy, and learning what helps.'],
-  ['🤝', 'var(--green)', 'Kindness', 'Sharing, saying please and thank you, helping a friend.'], ['🪥', 'var(--sky)', 'Healthy habits', 'Brushing teeth, eating fruit, going to bed on time.']];
-const video = `<a class="video" href="${YT_CHANNEL}" data-youtube-id="${EP001_YOUTUBE_ID}" aria-label="Leo and the Night Bus – watch on YouTube" target="_blank" rel="noopener">
-      <img src="assets/img/ep001_thumb.webp" alt="Leo and the Night Bus: Grandma Rose's pink bus arrives at the village stop" width="1280" height="720" loading="lazy"><span class="play" aria-hidden="true"></span></a>`;
-
-const index = page('index.html', TITLE, `
+    if (n404) h = h.replace(/(href|src|srcset)="(?!https?:|mailto:|#)/g, '$1="/'); // la 404 può apparire in qualsiasi cartella
+    return h;
+  };
+  const loop = (img, alt, fermo) => `<div class="frame"><img class="loop-anim" src="${A}img/loops/${img}.webp" alt="${alt}" width="720" height="402" loading="lazy">
+      <img class="loop-still" style="display:none" src="${A}img/${fermo}.webp" alt="" loading="lazy"></div>`;
+  const btnYt = `<a class="btn btn-yt" href="${YT_CHANNEL}" target="_blank" rel="noopener">${t.yt}</a>`;
+  const carte = [['🔢', 'var(--yellow)'], ['💛', 'var(--pink)'], ['🤝', 'var(--green)'], ['🪥', 'var(--sky)']];
+  const K = ['leo', 'max', 'emma', 'ben', 'ava', 'sam', 'zoe', 'ollie', 'grandma_rose'];
+  const out = {};
+  out['index.html'] = pagina('index.html', TITLE, `
 <section class="hero">
   <div class="wrap"><div class="hero-box">
-    <img class="series" src="assets/img/logo_leo_and_the_dinos.webp" alt="Leo and the Dinos" width="900" height="225">
-    <h1>${toy('Big hearts.')}<br>${toy('Tiny roars.')}</h1>
-    <p>Gentle animated adventures for children aged 3 to 8, starring Leo the T-rex and his dinosaur friends.</p>
-    <a class="btn btn-yt" href="${YT_CHANNEL}" target="_blank" rel="noopener">Watch on YouTube</a>
+    <img class="series" src="${A}img/logo_leo_and_the_dinos.webp" alt="Leo and the Dinos" width="900" height="225">
+    <h1>${toy(t.hero[0], l)}<br>${toy(t.hero[1], l)}</h1>
+    <p>${t.heroP}</p>
+    ${btnYt}${t.notaVideo ? `\n    <p class="nota">${t.notaVideo}</p>` : ''}
+    ${social()}
   </div></div>
 </section>
 <section class="section">
   <div class="wrap split">
-    <div><h2>A world where everyone is a friend</h2>
-      <p class="lead">In Leo's colorful world made of blocks, dinosaurs of every kind live side by side. Big or small, fast or slow, they never chase, scare or eat each other. When something goes wrong, they work it out together.</p>
-      <a class="btn btn-soft" href="characters.html">Meet the Dinos</a></div>
-    <div class="frame"><img class="loop-anim" src="assets/img/loops/friendship_tree.webp" alt="Leo and his friends hug under the glowing Friendship Tree" width="720" height="402" loading="lazy">
-      <img class="loop-still" style="display:none" src="assets/img/meet_the_dinos.webp" alt="" loading="lazy"></div>
+    <div><h2>${t.mondoH}</h2>
+      <p class="lead">${t.mondoP}</p>
+      <a class="btn btn-soft" href="characters.html">${t.mondoB}</a></div>
+    ${loop('friendship_tree', t.mondoAlt, 'meet_the_dinos')}
   </div>
 </section>
 <section class="section alt">
-  <div class="wrap center"><h2>What little ones learn</h2>
+  <div class="wrap center"><h2>${t.imparaH}</h2>
     <div class="grid grid-4" style="text-align:left;margin-top:28px">
-      ${CARDS.map(([e, c, h, t]) => `<div class="card"><div class="dot" style="background:${c}" aria-hidden="true">${e}</div><h3>${h}</h3><p>${t}</p></div>`).join('\n      ')}
+      ${t.carte.map(([h, p], i) => `<div class="card"><div class="dot" style="background:${carte[i][1]}" aria-hidden="true">${carte[i][0]}</div><h3>${h}</h3><p>${p}</p></div>`).join('\n      ')}
     </div>
   </div>
 </section>
 <section class="section">
   <div class="wrap split">
-    <div>${video}</div>
-    <div><h2>Latest adventure</h2><h3>Leo and the Night Bus</h3>
-      <p class="lead">When the night feels big, Leo learns a balloon breath and finds out that helping friends makes scared feel small.</p>
-      <a class="btn btn-yt" href="${YT_CHANNEL}" target="_blank" rel="noopener">Watch on YouTube</a></div>
+    <div><a class="video" href="${YT_CHANNEL}" data-youtube-id="${EP001_YOUTUBE_ID}" aria-label="${t.avvT} – ${t.yt}" target="_blank" rel="noopener">
+      <img src="${A}img/ep001_thumb.webp" alt="${t.avvAlt}" width="1280" height="720" loading="lazy"><span class="play" aria-hidden="true"></span></a></div>
+    <div><h2>${t.avvH}</h2><h3>${t.avvT}</h3>
+      <p class="lead">${t.avvP}</p>
+      ${btnYt}</div>
   </div>
 </section>
 <section class="section night">
-  <div class="wrap center"><h2>${toy('Short, calm, safe')}</h2>
-    <p class="lead">Our stories are short, calm and free from scary scenes, so they fit naturally into a busy family day.</p>
-    <a href="parents.html">Read our promises to parents →</a></div>
+  <div class="wrap center"><h2>${toy(t.calmeH, l)}</h2>
+    <p class="lead">${t.calmeP}</p>
+    <a href="parents.html">${t.calmeA}</a></div>
 </section>`);
-
-const DINOS = [['leo', 'Leo', 'T-rex', 'The biggest of the group and the softest heart. He is strong, curious and a little afraid of the dark.'],
-  ['max', 'Max', 'Velociraptor', 'The fastest dino around. Always in a hurry, slowly learning that some things are worth waiting for.'],
-  ['emma', 'Emma', 'Triceratops', 'Brave and protective, a bit stubborn, always the first to stand up for a friend.'],
-  ['ben', 'Ben', 'Stegosaurus', 'Slow, calm and funny. He reminds everyone to take a deep breath.'],
-  ['ava', 'Ava', 'Brachiosaurus', 'Her long neck lets her see the whole world. Shy, but full of good ideas.'],
-  ['sam', 'Sam', 'Ankylosaurus', 'Small and sturdy, he loves building anything out of blocks.'],
-  ['zoe', 'Zoe', 'Pteranodon', "She flies high and brings news from far away. (Fun fact: pteranodons aren't dinosaurs, but she's still part of the family!)"],
-  ['ollie', 'Ollie', 'Elasmosaurus', 'The chatty friend from the lagoon who tells stories from under the water.'],
-  ['grandma_rose', 'Grandma Rose', 'Parasaurolophus', 'Kind and wise, she plays music with her crest and always knows what to say.']];
-const characters = page('characters.html', 'Meet the Dinos – Tiny Roar Studio', `
+  out['characters.html'] = pagina('characters.html', `${t.nav[1]} – ${BRAND}`, `
 <section class="section">
-  <div class="wrap center"><h1>${toy('Meet Leo and his friends')}</h1>
-    <p class="lead">Nine friends, nine different talents, one big group that always sticks together.</p>
-    <div class="frame" style="margin-top:28px"><img src="assets/img/meet_the_dinos.webp" alt="All nine friends: Leo, Max, Emma, Ben, Ava, Sam, Zoe, Ollie and Grandma Rose" width="1600" height="900"></div>
+  <div class="wrap center"><h1>${toy(t.persH, l)}</h1>
+    <p class="lead">${t.persP}</p>
+    <div class="frame" style="margin-top:28px"><img src="${A}img/meet_the_dinos.webp" alt="${t.persAlt}" width="1600" height="900"></div>
   </div>
 </section>
 <section class="section alt">
   <div class="wrap">
-    ${DINOS.map(([k, n, s, t]) => `<article class="dino" id="${k}">
-      <img src="assets/img/dinos/${k}.webp" alt="${n} the ${s}" width="560" height="700" loading="lazy">
-      <div><span class="species">${s}</span><h2>${n}</h2><p class="lead">${t}</p></div>
+    ${t.dino.map(([n, s, p], i) => `<article class="dino" id="${K[i]}">
+      <img src="${A}img/dinos/${K[i]}.webp" alt="${n}, ${s}" width="560" height="700" loading="lazy">
+      <div><span class="species">${s}</span><h2>${n}</h2><p class="lead">${p}</p></div>
     </article>`).join('\n    ')}
   </div>
-</section>`, 'Meet Leo the T-rex and his dinosaur friends: Max, Emma, Ben, Ava, Sam, Zoe, Ollie and Grandma Rose.');
-
-const parents = page('parents.html', 'For Parents – Tiny Roar Studio', `
+</section>`, t.persDesc);
+  out['parents.html'] = pagina('parents.html', `${t.nav[2]} – ${BRAND}`, `
 <section class="section">
-  <div class="wrap"><h1>${toy('For parents and teachers')}</h1>
-    <p class="lead">We make the kind of videos we'd happily watch next to our own children.</p></div>
+  <div class="wrap"><h1>${toy(t.genH, l)}</h1>
+    <p class="lead">${t.genP}</p></div>
 </section>
 <section class="section alt">
   <div class="wrap split">
-    <div><h2>Our promises</h2><ul class="promises">
-      <li>No scary or violent scenes. No villains.</li><li>No products, toys or brands to sell.</li>
-      <li>Calm pacing, clear voices, big readable subtitles.</li><li>Every story has something gentle to learn.</li>
-      <li>We never ask children to comment, subscribe or share.</li><li>Our videos are set as "made for kids" on YouTube.</li></ul></div>
-    <div class="frame"><img class="loop-anim" src="assets/img/loops/night_bus.webp" alt="Grandma Rose drives the pink night bus, everyone wears a seatbelt" width="720" height="402" loading="lazy">
-      <img class="loop-still" style="display:none" src="assets/img/ep001_thumb.webp" alt="" loading="lazy"></div>
+    <div><h2>${t.promH}</h2><ul class="promises">
+      ${t.prom.map(x => `<li>${x}</li>`).join('\n      ')}</ul></div>
+    ${loop('night_bus', t.busAlt, 'ep001_thumb')}
   </div>
 </section>
 <section class="section">
   <div class="wrap split">
-    <div><h2>How we make our stories</h2><p class="lead">Every episode starts with an idea and a lesson chosen by our team. We use AI tools to help draw and animate our world, and every story is written, checked and approved by people before it is published.</p></div>
-    <div class="card"><h2>Use in classrooms</h2><p>Teachers are welcome to use our videos in class. Write to us for themed playlists.</p>
-      <a class="btn btn-soft" href="mailto:${EMAIL}">${EMAIL}</a></div>
+    <div><h2>${t.comeH}</h2><p class="lead">${t.comeP}</p></div>
+    <div class="card"><h2>${t.scuolaH}</h2><p>${t.scuolaP}</p>
+      <a class="btn btn-soft" href="mailto:${EMAIL}">${EMAIL}</a>
+      <p style="margin:26px 0 0">${metti(t.scuolaL, '<a href="contact.html#collaborazioni">')}</p></div>
   </div>
 </section>`);
-
-const contact = page('contact.html', 'Contact – Tiny Roar Studio', `
+  out['contact.html'] = pagina('contact.html', `${t.nav[3]} – ${BRAND}`, `
 <section class="section">
   <div class="wrap split">
-    <div><h1>${toy('Say hello')}</h1><p class="lead">Questions, ideas or feedback from parents and teachers are always welcome.</p>
+    <div><h1>${toy(t.conH, l)}</h1><p class="lead">${t.conP}</p>
       <a class="btn btn-soft" href="mailto:${EMAIL}">${EMAIL}</a></div>
-    <div class="frame"><img class="loop-anim" src="assets/img/loops/building_blocks.webp" alt="Leo and Sam build a tower of soft blocks" width="720" height="402" loading="lazy">
-      <img class="loop-still" style="display:none" src="assets/img/dinos/meet_leo.webp" alt="" loading="lazy"></div>
+    ${loop('building_blocks', t.conAlt, 'dinos/meet_leo')}
+  </div>
+</section>
+<section class="section alt" id="collaborazioni">
+  <div class="wrap"><div class="card">
+    <h2>${t.colH}</h2>
+    <p class="lead">${t.colP}</p>
+    <p><a class="btn btn-soft" href="${FORM_URL}" target="_blank" rel="noopener noreferrer">${t.colB}</a></p>
+    <p>${metti(t.colE)}</p>
+    <p><small>${t.colN}</small></p>
+  </div></div>
+</section>`);
+  out['privacy.html'] = pagina('privacy.html', `${t.privH} – ${BRAND}`, `
+<section class="section">
+  <div class="wrap"><h1>${t.privH}</h1>
+    <p class="lead">${t.priv1}</p>
+    <p>${metti(t.priv2, esterno('https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement'))}</p>
+    <h2>${t.modH}</h2>
+    <p>${metti(t.mod1)}</p>
+    <p>${metti(t.mod2, esterno('https://policies.google.com/privacy?hl=' + (l === 'zh' ? 'zh-CN' : l)))}</p>
+    <p>${metti(t.tit)}</p>
   </div>
 </section>`);
-
-const privacy = page('privacy.html', 'Privacy – Tiny Roar Studio', `
+  if (l === 'it') out['404.html'] = pagina('404.html', `Pagina non trovata – ${BRAND}`, `
 <section class="section">
-  <div class="wrap"><h1>Privacy</h1>
-    <p class="lead">This website does not use profiling or advertising cookies and does not collect personal data from visitors. Videos are embedded in YouTube's privacy-enhanced mode and load only when you click play. If you write to us by email, we use your address only to reply.</p>
-    <p>The website is hosted on GitHub Pages. Like every web server, GitHub may log visitors' IP addresses for security reasons. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.</p>
-    <p>Data controller: Tiny Roar Studio – <a href="mailto:${EMAIL}">${EMAIL}</a></p>
-  </div>
+  <div class="wrap center"><h1>${toy('Ops! Max ha corso troppo.', l)}</h1>
+    <p class="lead">Questa pagina non esiste. Torniamo a casa.</p>
+    <p class="lead" lang="en">This page doesn't exist. Let's go back home.</p>
+    <a class="btn btn-soft" href="index.html">Home</a></div>
 </section>`);
-
-const notFound = page('404.html', 'Page not found – Tiny Roar Studio', `
-<section class="section">
-  <div class="wrap center"><h1>${toy('Oops! Max ran too fast.')}</h1>
-    <p class="lead">This page doesn't exist. Let's go back home.</p>
-    <a class="btn btn-soft" href="index.html">Back to home</a></div>
-</section>`);
-
-for (const [f, html] of [['index.html', index], ['characters.html', characters], ['parents.html', parents], ['contact.html', contact], ['privacy.html', privacy], ['404.html', notFound]]) {
-  fs.writeFileSync(path.join(SITE, f), html); console.log('OK', f);
+  return out;
 }
-const today = new Date().toISOString().slice(0, 10);
-const urls = ['', 'characters.html', 'parents.html', 'contact.html', 'privacy.html'];
+for (const l of ORDINE) {
+  const dir = l === 'it' ? SITE : path.join(SITE, l); fs.mkdirSync(dir, { recursive: true });
+  for (const [f, h] of Object.entries(sito(l))) fs.writeFileSync(path.join(dir, f), h);
+  console.log('OK', l);
+}
+const oggi = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(path.join(SITE, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(u => `  <url><loc>${BASE}${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}
+${ORDINE.flatMap(l => PAGINE.map(f => `  <url><loc>${url(l, f)}</loc><lastmod>${oggi}</lastmod></url>`)).join('\n')}
 </urlset>
 `);
 fs.writeFileSync(path.join(SITE, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${BASE}sitemap.xml\n`);
